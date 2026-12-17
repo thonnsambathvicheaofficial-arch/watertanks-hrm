@@ -53,5 +53,19 @@ const forgot = dailyRows([P('2030-11-20 06:58:00'), P('2030-11-21 06:55:00'), P(
 ok(get(forgot, '2030-11-20').in === '06:58' && !get(forgot, '2030-11-20').out, 'forgot to scan out: day 1 keeps its IN with no OUT')
 ok(get(forgot, '2030-11-21').in === '06:55' && get(forgot, '2030-11-21').out === '17:02', 'and day 2 is its own normal shift')
 
+// A day driver who leaves ~04:30 and gets back 21:30-23:00 the SAME day (17-18 h): the OUT is his, not a lone late IN.
+// Regression: Neb Vanna (PIN 297, 07:00-17:00) 16 Dec 2026, scans 04:33 and 21:48 read as IN, no OUT, 0 h, 883 min late.
+const late = dailyRows([P('2030-12-04 04:33:45'), P('2030-12-04 21:48:13')], emps, settings, [], '2030-12-03', '2030-12-05')
+const lateDay = get(late, '2030-12-04')
+ok(lateDay.in === '04:33' && lateDay.out === '21:48' && lateDay.hours > 17, `04:33 -> 21:48 same day pairs as IN/OUT (got in ${lateDay.in} out ${lateDay.out} hrs ${lateDay.hours})`)
+ok(lateDay.status === 'present' && !lateDay.minutesLate, `and he is not marked late (got ${lateDay.status}, ${lateDay.minutesLate} min)`)
+const latest = dailyRows([P('2030-12-04 04:30:00'), P('2030-12-04 22:59:00')], emps, settings, [], '2030-12-03', '2030-12-05')
+ok(get(latest, '2030-12-04').out === '22:59', 'a 22:59 return (5 h 59 min after the end) still pairs')
+// limits: a scan stamped with a later date is never the same-day return, and the window is 7 h after the end
+const stray = dailyRows([P('2030-12-04 04:33:45'), P('2030-12-05 21:48:13')], emps, settings, [], '2030-12-03', '2030-12-06')
+ok(!get(stray, '2030-12-04').out, 'an evening scan on a LATER date is not taken as the same-day return (existing 4 h rule applies)')
+const pastMidnight = dailyRows([P('2030-12-04 04:33:45'), P('2030-12-05 00:20:00')], emps, settings, [], '2030-12-03', '2030-12-06')
+ok(!get(pastMidnight, '2030-12-04').out, 'a 00:20 scan after midnight is on the next date, so it is not the same-day return')
+
 console.log(fails ? `\n${fails} FAILED` : '\nALL PASSED')
 process.exit(fails ? 1 : 0)
