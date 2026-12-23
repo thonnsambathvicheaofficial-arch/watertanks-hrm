@@ -7,6 +7,8 @@ const users = require('@/lib/users')
 const hr = require('@/lib/hr-store')
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const photo = require('@/lib/staff-photo')
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const rehireSvc = require('@/lib/rehire')
 
 // An uploaded file's bytes, or null when none was chosen (an empty file input still posts an empty file).
 async function readFile(f: FormData, field: string): Promise<Buffer | null> {
@@ -95,6 +97,24 @@ export async function removeIdCardAction(f: FormData) {
   await act(`/staff/${encodeURIComponent(pin)}`, async () => {
     const r = await hr.staff.removeIdCard(pin)
     return r.removed ? 'ID card removed.' : 'There was no ID card on file.'
+  })
+}
+
+export async function rehireStaff(f: FormData) {
+  const pin = String(f.get('pin'))
+  await act(`/staff/${encodeURIComponent(pin)}`, async (s) => {
+    // The salary box is only offered to people who may set pay; the same is checked here.
+    const mayPay = (await users.access(s.username))?.perms.includes('payroll.edit')
+    const r = await rehireSvc.rehire(pin, { returnDate: String(f.get('returnDate') || ''), shiftId: String(f.get('shiftId') || ''), salary: mayPay ? f.get('salary') : null, by: s.username })
+    return `${r.name || pin} is rehired from ${r.from}.${r.missed.length ? ` But ${r.missed.join(' and ')}. Check and set it by hand.` : ' Leave days have started again.'}`
+  }, undefined, f)
+}
+
+export async function undoRehireStaff(f: FormData) {
+  const pin = String(f.get('pin'))
+  await act(`/staff/${encodeURIComponent(pin)}`, async () => {
+    const r = await rehireSvc.undo(pin)
+    return `Rehire undone. ${r.name || pin} is resigned on ${r.left} again.${r.missed.length ? ` But ${r.missed.join(' and ')}. Check and set it by hand.` : ''}`
   })
 }
 

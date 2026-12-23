@@ -7,6 +7,7 @@ import { decodeEcho, echoOne } from '@/lib/echo'
 import { to12h } from '@/lib/utils'
 import { profileFromEcho } from '../profileEcho'
 import { StaffForm } from '../StaffForm'
+import { EmploymentHistory, RehireForm } from '../RehireSection'
 import { addAssignment, removeAssignment, renamePin, updateStaff } from '../actions'
 import { guard } from '@/lib/guard'
 import { safeReturn, withReturn } from '@/lib/return-to'
@@ -19,6 +20,8 @@ const hr = require('@/lib/hr-store')
 const disc = require('@/lib/discipline-store')
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const D = require('@/lib/discipline')
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const pay = require('@/lib/payroll-store')
 
 export const metadata: Metadata = { title: 'Staff member' }
 export const dynamic = 'force-dynamic'
@@ -44,6 +47,11 @@ export default async function StaffMemberPage({ params, searchParams }: { params
     ext ? hr.staff.list() : [],
   ])
   if (!profile) notFound()
+  const canEdit = me.perms.includes('staff.edit')
+  const offerRehire = ready && canEdit && !!profile.resignedDate
+  const rehireReady: boolean = offerRehire ? await hr.rehireReady() : false
+  const showSalary = offerRehire && me.perms.includes('payroll.edit') && (await pay.ready())
+  const salary: number | null = showSalary ? ((await pay.structure.list())[pin]?.salary ?? null) : null
   // The ID card is more sensitive than a profile photo: only people who can edit staff see it, through a 10-minute link.
   const showIdCard = idCardsReady && me.perms.includes('staff.edit')
   const idCardUrl: string = showIdCard && profile.idCardPath ? await hr.staff.idCardUrl(profile.idCardPath) : ''
@@ -60,6 +68,7 @@ export default async function StaffMemberPage({ params, searchParams }: { params
       </PageHeader>
       <Flash error={searchParams.error} saved={searchParams.saved} />
       {!me.perms.includes('staff.edit') && <ReadOnlyNotice />}
+      {offerRehire && <RehireForm profile={profile} ready={rehireReady} shifts={shifts as Shift[]} salary={salary} showSalary={showSalary} defaults={{ returnDate: ev('returnDate'), shiftId: ev('shiftId'), salary: ev('salary') }} />}
       <StaffForm profile={profile} fallback={fallback} shifts={shifts as Shift[]} departments={departments} managers={(everyone as { pin: string; name: string }[]).map(p => ({ pin: p.pin, name: p.name }))} ready={ready} ext={ext} photos={photos} photoUrl={photoUrl} idCards={showIdCard} idCardUrl={idCardUrl} idOriginals={idOriginals} idCardOriginalUrl={idCardOriginalUrl} action={updateStaff} />
 
       {ready && (
@@ -102,6 +111,8 @@ export default async function StaffMemberPage({ params, searchParams }: { params
           </form>
         </section>
       )}
+
+      {profile.pastEmployment.length > 0 && <EmploymentHistory profile={profile} canEdit={canEdit} />}
 
       {showDiscipline && (
         <section className="mt-12 max-w-[820px] border-t border-line pt-6" aria-labelledby="disc-h">

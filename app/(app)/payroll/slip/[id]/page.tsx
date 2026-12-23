@@ -13,7 +13,7 @@ export const dynamic = 'force-dynamic'
 
 type Calc = {
   salary: number; otHours: { normal: number; off: number; holiday: number }; otPay: { normal: number; off: number; holiday: number }; otTotal: number; gross: number
-  absentDays: number; unpaidLeaveDays: number; absentDeduction: number; lateDays: number; lateMinutes: number; lateDeduction: number; deductions: number
+  absentDays: number; unpaidLeaveDays: number; awayDays?: number; absentDeduction: number; lateDays: number; lateMinutes: number; lateDeduction: number; deductions: number
   bonus: number; allowance: number; netAfterDeduction: number; reliefUsd: number; taxableUsd: number; taxRate: number; tax: number; taxExempt: boolean; resident: boolean
   nssfWage: number; nssfEmployee: number; nssfEmployer: number; nssfExempt: boolean; advance: number; adjustment: number; withholding: number; finalNet: number
   presentDays: number; paidLeaveDays: number; notes: string[]; missing: string[]; incomplete: boolean; bankName?: string; bankAccount?: string; hourlyRate: number; dailyRate: number
@@ -64,7 +64,7 @@ export default async function SlipPage({ params }: { params: { id: string } }) {
         {c.allowance > 0 && <Line label="Allowances" value={usd(c.allowance)} />}
 
         {c.deductions > 0 && <h2 className="mb-1 mt-5 text-[13px] font-semibold text-ink-soft">Deductions for time</h2>}
-        {c.absentDeduction > 0 && <Line label="Absent and unpaid leave" sub={`${c.absentDays + c.unpaidLeaveDays} day${c.absentDays + c.unpaidLeaveDays === 1 ? '' : 's'} at ${usd(c.dailyRate)}`} value={usd(-c.absentDeduction)} />}
+        {c.absentDeduction > 0 && <Line label={c.awayDays ? 'Absent, unpaid leave and days away' : 'Absent and unpaid leave'} sub={`${c.absentDays + c.unpaidLeaveDays + (c.awayDays || 0)} day${c.absentDays + c.unpaidLeaveDays + (c.awayDays || 0) === 1 ? '' : 's'} at ${usd(c.dailyRate)}${c.awayDays ? `, ${c.awayDays} before returning` : ''}`} value={usd(-c.absentDeduction)} />}
         {c.lateDeduction > 0 && <Line label="Late arrivals" sub={`${c.lateDays} day${c.lateDays === 1 ? '' : 's'}, ${c.lateMinutes} min`} value={usd(-c.lateDeduction)} />}
         <Line label="Pay before tax and NSSF" value={usd(c.netAfterDeduction)} strong />
 

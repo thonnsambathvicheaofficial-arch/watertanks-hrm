@@ -9,6 +9,8 @@ import { ReadOnlyNotice } from '@/components/ReadOnlyNotice'
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const lv = require('@/lib/leave-store')
 // eslint-disable-next-line @typescript-eslint/no-var-requires
+const { countsForBalance } = require('@/lib/employment')
+// eslint-disable-next-line @typescript-eslint/no-var-requires
 const hr = require('@/lib/hr-store')
 
 export const metadata: Metadata = { title: 'Entitlements' }
@@ -16,7 +18,7 @@ export const dynamic = 'force-dynamic'
 
 type T = { id: string; code: string; name: string; defaultDays: number | null }
 type P = { pin: string; name: string; resignedDate: string }
-type Req = { pin: string; typeId: string; days: number; status: string }
+type Req = { from: string; pin: string; typeId: string; days: number; status: string }
 
 export default async function EntitlementsPage({ searchParams }: { searchParams: { year?: string; q?: string; error?: string; saved?: string } }) {
   const me = await guard()
@@ -25,7 +27,8 @@ export default async function EntitlementsPage({ searchParams }: { searchParams:
   const q = (searchParams.q || '').trim().toLowerCase()
   const [types, staff, ent, reqs] = await Promise.all([lv.types.list({ activeOnly: true }), hr.staff.list(), lv.entitlements.forYear(year), lv.requests.list({ year, status: 'approved' })]) as [T[], P[], Record<string, Record<string, number>>, Req[]]
   const used: Record<string, Record<string, number>> = {}
-  for (const r of reqs) ((used[r.pin] ||= {})[r.typeId] = (used[r.pin][r.typeId] || 0) + r.days)
+  const byPin = new Map(staff.map(s => [s.pin, s]))
+  for (const r of reqs) if (countsForBalance(byPin.get(r.pin), r.from)) ((used[r.pin] ||= {})[r.typeId] = (used[r.pin][r.typeId] || 0) + r.days)
   const people = staff.filter(s => !s.resignedDate && (!q || s.pin.includes(q) || s.name.toLowerCase().includes(q))).sort((a, b) => (a.name || a.pin).localeCompare(b.name || b.pin))
   const withDefaults = types.filter(t => t.defaultDays != null).length
 
