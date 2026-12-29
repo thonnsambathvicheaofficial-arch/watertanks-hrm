@@ -34,6 +34,13 @@ const late = dailyRows([P('1', '2030-11-05 23:50:00')], emps, settings, [], '203
 ok(get(late, '1', '2030-11-05').out === '23:50' && !get(late, '1', '2030-11-05').outNextDay, 'a 23:50 OUT with no IN belongs to that same evening, not the day before')
 ok(get(late, '1', '2030-11-04').status === 'absent', 'and the day before is still absent')
 
+// ── an extra morning scan before the evening shift ─────────────────────────
+// Regression: PIN 352 (17:00-00:00) scanned 06:54, 16:01 and 00:03; the row read IN 00:03 / OUT 06:54 / 6.9 h.
+const extra = dailyRows([P('1', '2030-11-04 06:54:00'), P('1', '2030-11-04 16:01:00'), P('1', '2030-11-05 00:03:00')], emps, settings, [], '2030-11-04', '2030-11-05')
+const x = get(extra, '1', '2030-11-04')
+ok(x.in === '16:01' && x.out === '00:03' && x.outNextDay === true, `the evening shift shows, not the swapped morning scan (got in ${x.in} out ${x.out})`)
+ok(x.hours > 7.9 && x.hours < 8.2 && x.punches === 3, `about 8 h, and all 3 scans counted (got ${x.hours} h, ${x.punches} scans)`)
+
 // ── day shifts behave as before ─────────────────────────────────────────────
 const day = dailyRows([P('2', '2030-11-05 17:05:00')], emps, settings, [], '2030-11-04', '2030-11-06')
 const d5 = get(day, '2', '2030-11-05')
