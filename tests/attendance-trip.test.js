@@ -61,9 +61,15 @@ ok(lateDay.in === '04:33' && lateDay.out === '21:48' && lateDay.hours > 17, `04:
 ok(lateDay.status === 'present' && !lateDay.minutesLate, `and he is not marked late (got ${lateDay.status}, ${lateDay.minutesLate} min)`)
 const latest = dailyRows([P('2030-12-04 04:30:00'), P('2030-12-04 22:59:00')], emps, settings, [], '2030-12-03', '2030-12-05')
 ok(get(latest, '2030-12-04').out === '22:59', 'a 22:59 return (5 h 59 min after the end) still pairs')
-// limits: a scan stamped with a later date is never the same-day return, and the window is 7 h after the end
-const stray = dailyRows([P('2030-12-04 04:33:45'), P('2030-12-05 21:48:13')], emps, settings, [], '2030-12-03', '2030-12-06')
-ok(!get(stray, '2030-12-04').out, 'an evening scan on a LATER date is not taken as the same-day return (existing 4 h rule applies)')
+// The same late return on a LATER date, after an early departure, closes the trip: OUT on the return day, not a late IN.
+// Regression: Sean Thea (PIN 159) and Sean Tong Heang (PIN 215) left 24 Dec 2026 04:44, back 25 Dec 22:07, shown as IN 22:07.
+const overnight = dailyRows([P('2030-12-04 04:44:34'), P('2030-12-05 22:07:46')], emps, settings, [], '2030-12-03', '2030-12-06')
+const gone = get(overnight, '2030-12-04'), home = get(overnight, '2030-12-05')
+ok(gone.in === '04:44' && !gone.out, `departure day keeps IN only (got in ${gone.in} out ${gone.out})`)
+ok(home.in === null && home.out === '22:07' && home.status === 'present' && !home.minutesLate, `next-day 22:07 return is the OUT (got ${home.status} in ${home.in} out ${home.out})`)
+// limits: after a NORMAL arrival, a later-date evening scan is not taken as the return; and the window is 7 h after the end
+const stray = dailyRows([P('2030-12-04 06:55:00'), P('2030-12-05 22:07:00')], emps, settings, [], '2030-12-03', '2030-12-06')
+ok(get(stray, '2030-12-05').in === '22:07', 'after a normal 06:55 arrival, a next-day 22:07 scan still stands alone (existing 4 h rule)')
 const pastMidnight = dailyRows([P('2030-12-04 04:33:45'), P('2030-12-05 00:20:00')], emps, settings, [], '2030-12-03', '2030-12-06')
 ok(!get(pastMidnight, '2030-12-04').out, 'a 00:20 scan after midnight is on the next date, so it is not the same-day return')
 
